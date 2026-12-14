@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator</title>
+  <link rel="manifest" href="app_manifest.json" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: #0a0a0a; color: #ffffff; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; user-select: none; }
+    .hidden { display: none !important; }
+    .phone-shell { position: relative; width: 100%; max-width: 350px; background: #000000; border: 1px solid #262626; border-radius: 44px; padding: 20px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.9); overflow: hidden; }
+    .top-bar { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
+    .speaker-pill { width: 48px; height: 4px; background: #262626; border-radius: 9999px; }
+    #pyBadge { font-size: 10px; color: #34d399; font-weight: 600; }
+    .display-zone { height: 176px; display: flex; flex-direction: column; justify-content: flex-end; margin-bottom: 8px; }
+    #standardDisplay { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; text-align: right; padding: 0 8px 8px; }
+    #historyLine { font-size: 14px; color: #a3a3a3; height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #mainDisplay { font-size: 48px; font-weight: 300; color: #ffffff; letter-spacing: -0.025em; margin-top: 4px; overflow-x: auto; white-space: nowrap; }
+    #livePreview { font-size: 16px; font-weight: 500; color: #FF9F0A; height: 24px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #converterDisplay { height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 4px; }
+    .mode-switch { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; background: #1C1C1E; padding: 4px; border-radius: 9999px; border: 1px solid #262626; }
+    .mode-switch button { border: none; padding: 5px 0; border-radius: 9999px; cursor: pointer; font-weight: 600; font-size: 12px; transition: 0.15s; }
+    .conv-box { background: #1C1C1E; border: 2px solid transparent; border-radius: 16px; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+    #labelA, #labelB { font-size: 12px; font-weight: 600; color: #d4d4d4; }
+    #valA { font-size: 22px; font-weight: 600; color: #ffffff; max-width: 165px; overflow: hidden; text-overflow: ellipsis; }
+    #valB { font-size: 22px; font-weight: 600; color: #FF9F0A; max-width: 165px; overflow: hidden; text-overflow: ellipsis; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; margin-bottom: 12px; border-top: 1px solid #262626; border-bottom: 1px solid #262626; }
+    .toolbar-left { display: flex; align-items: center; gap: 8px; }
+    .pill-btn { display: flex; align-items: center; gap: 6px; background: #1C1C1E; color: #e5e5e5; border: none; font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 9999px; cursor: pointer; }
+    #btnConverter { color: #FF9F0A; }
+    .backspace-btn { background: transparent; border: none; color: #FF9F0A; font-size: 18px; padding: 4px 12px; border-radius: 9999px; cursor: pointer; }
+    .keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .keypad button { height: 64px; border-radius: 9999px; border: none; font-size: 24px; cursor: pointer; transition: transform 0.08s, filter 0.15s; }
+    .keypad button:active { transform: scale(0.94); filter: brightness(1.25); }
+    .btn-gray { background-color: #A5A5A5; color: #000000; font-weight: 500; }
+    .btn-orange { background-color: #FF9F0A; color: #ffffff; font-size: 28px !important; }
+    .btn-dark { background-color: #333333; color: #ffffff; }
+    .btn-zero { grid-column: span 2; text-align: left; padding-left: 28px; }
+    .disabled-op { opacity: 0.3; pointer-events: none; }
+    #historyOverlay { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.96); z-index: 30; display: flex; flex-direction: column; padding: 20px; }
+    .history-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid #262626; }
+    .history-header h2 { font-size: 16px; font-weight: 700; color: #ffffff; }
+    .history-header p { font-size: 11px; color: #a3a3a3; }
+    .close-btn { font-size: 12px; font-weight: 600; background: #2C2C2E; color: #ffffff; border: none; padding: 6px 14px; border-radius: 9999px; cursor: pointer; }
+    #historyList { flex: 1; overflow-y: auto; padding: 12px 4px 12px 0; display: flex; flex-direction: column; gap: 10px; }
+    .clear-history-btn { width: 100%; background: #1C1C1E; color: #f87171; border: 1px solid #262626; font-size: 12px; font-weight: 700; padding: 12px; border-radius: 9999px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="phone-shell">
+    <div class="top-bar"><div class="speaker-pill"></div><span id="pyBadge">● PY</span></div>
+    <div class="display-zone">
+      <div id="standardDisplay"><div id="historyLine"></div><div id="mainDisplay">0</div><div id="livePreview"></div></div>
+      <div id="converterDisplay" class="hidden">
+        <div class="mode-switch">
+          <button type="button" id="modeDist" style="background:#FF9F0A;color:#000;" onclick="setConvCategory('distance')">KM ↔ Miles</button>
+          <button type="button" id="modeTemp" style="background:transparent;color:#a3a3a3;" onclick="setConvCategory('temp')">°C ↔ °F</button>
+        </div>
+        <div id="boxA" class="conv-box" style="border-color:#FF9F0A;" onclick="setActiveField('A')"><span id="labelA">Kilometers (KM)</span><span id="valA">0</span></div>
+        <div id="boxB" class="conv-box" onclick="setActiveField('B')"><span id="labelB">Miles (mi)</span><span id="valB">0</span></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <button type="button" class="pill-btn" onclick="toggleHistory(true)"><span>🕒</span><span>History</span></button>
+        <button type="button" id="btnConverter" class="pill-btn" onclick="toggleConverterMode()"><span>📏</span><span id="btnConverterText">mi / °C</span></button>
+      </div>
+      <button type="button" class="backspace-btn" onclick="handleBackspace()" aria-label="Backspace">⌫</button>
+    </div>
+    <div class="keypad">
+      <button type="button" id="acBtn" class="btn-gray" onclick="handleClear()">AC</button>
+      <button type="button" class="btn-gray" onclick="handleSign()">±</button>
+      <button type="button" class="calc-op btn-gray" onclick="handlePercent()">%</button>
+      <button type="button" class="calc-op btn-orange" onclick="handleOp('/')">÷</button>
+      <button type="button" class="btn-dark" onclick="handleNum('7')">7</button>
+      <button type="button" class="btn-dark" onclick="handleNum('8')">8</button>
+      <button type="button" class="btn-dark" onclick="handleNum('9')">9</button>
+      <button type="button" class="calc-op btn-orange" onclick="handleOp('*')">×</button>
+      <button type="button" class="btn-dark" onclick="handleNum('4')">4</button>
+      <button type="button" class="btn-dark" onclick="handleNum('5')">5</button>
+      <button type="button" class="btn-dark" onclick="handleNum('6')">6</button>
+      <button type="button" class="calc-op btn-orange" onclick="handleOp('-')">−</button>
+      <button type="button" class="btn-dark" onclick="handleNum('1')">1</button>
+      <button type="button" class="btn-dark" onclick="handleNum('2')">2</button>
+      <button type="button" class="btn-dark" onclick="handleNum('3')">3</button>
+      <button type="button" class="calc-op btn-orange" onclick="handleOp('+')">+</button>
+      <button type="button" class="btn-dark btn-zero" onclick="handleNum('0')">0</button>
+      <button type="button" class="btn-dark" onclick="handleDot()">.</button>
+      <button type="button" class="btn-orange" onclick="handleEquals()">=</button>
+    </div>
+    <div id="historyOverlay" class="hidden">
+      <div class="history-header">
+        <div><h2>Calculation History</h2><p>Tap any result to insert into calculator</p></div>
+        <button type="button" class="close-btn" onclick="toggleHistory(false)">Close</button>
+      </div>
+      <div id="historyList"></div>
+      <button type="button" class="clear-history-btn" onclick="clearHistoryLog()">Clear History</button>
+    </div>
+  </div>
+  <script>
+    let current = "0";
+    let previous = "";
+    let operator = null;
+    let shouldReset = false;
+    let historyItems = [];
+
+    let isConverterOpen = false;
+    let convCategory = "distance";
+    let activeField = "A";
+    let convStrA = "0";
+    let convStrB = "0";
+
+    const mainDisplayEl = document.getElementById("mainDisplay");
+    const historyLineEl = document.getElementById("historyLine");
+    const livePreviewEl = document.getElementById("livePreview");
+    const acBtnEl = document.getElementById("acBtn");
+
+    function computeLocalFallback(a, b, op) {
+      if (op === "+") return a + b;
+      if (op === "-") return a - b;
+      if (op === "*") return a * b;
+      if (op === "/") return b === 0 ? "Can't divide by zero!" : a / b;
+      return b;
+    }
+
+    function formatCleanNumber(num) {
+      if (!isFinite(num)) return "Can't divide by zero!";
+      return String(Number(num.toFixed(8)));
+    }
+
+    function updateStandardScreen(customHistory = null) {
+      mainDisplayEl.textContent = current;
+      acBtnEl.textContent = (current === "0" && !previous && !operator) ? "AC" : "C";
+
+      const opSymbol = { "+": "+", "-": "−", "*": "×", "/": "÷" }[operator] || "";
+      historyLineEl.textContent = customHistory !== null
+        ? customHistory
+        : (previous && operator ? `${previous} ${opSymbol}` : "");
+
+      if (previous !== "" && operator && !shouldReset && !current.includes("Can't")) {
+        const res = computeLocalFallback(parseFloat(previous), parseFloat(current), operator);
+        livePreviewEl.textContent = typeof res === "string" ? res : `= ${formatCleanNumber(res)}`;
+      } else {
+        livePreviewEl.textContent = "";
+      }
+    }
+
+    function handleNum(digit) {
+      if (isConverterOpen) {
+        if (activeField === "A") {
+          if (convStrA.length >= 12) return;
+          convStrA = convStrA === "0" ? digit : (convStrA === "-0" ? "-" + digit : convStrA + digit);
+          syncConversionFromA();
+        } else {
+          if (convStrB.length >= 12) return;
+          convStrB = convStrB === "0" ? digit : (convStrB === "-0" ? "-" + digit : convStrB + digit);
+          syncConversionFromB();
+        }
+        return;
+      }
+      if (current.includes("Can't")) current = "0";
+      if (shouldReset) {
+        current = digit;
+        shouldReset = false;
+      } else {
+        if (current.length >= 14) return;
+        current = current === "0" ? digit : (current === "-0" ? "-" + digit : current + digit);
+      }
+      updateStandardScreen();
+    }
+
+    function handleDot() {
+      if (isConverterOpen) {
+        if (activeField === "A" && !convStrA.includes(".")) { convStrA += "."; renderConverterFields(); }
+        else if (activeField === "B" && !convStrB.includes(".")) { convStrB += "."; renderConverterFields(); }
+        return;
+      }
+      if (shouldReset || current.includes("Can't")) { current = "0."; shouldReset = false; }
+      else if (!current.includes(".")) { current += "."; }
+      updateStandardScreen();
+    }
+
+    function handleSign() {
+      if (isConverterOpen) {
+        if (activeField === "A" && convStrA !== "0" && convStrA !== "0.") {
+          convStrA = convStrA.startsWith("-") ? convStrA.slice(1) : "-" + convStrA;
+          syncConversionFromA();
+        } else if (activeField === "B" && convStrB !== "0" && convStrB !== "0.") {
+          convStrB = convStrB.startsWith("-") ? convStrB.slice(1) : "-" + convStrB;
+          syncConversionFromB();
+        }
+        return;
+      }
+      if (current === "0" || current === "0." || current.includes("Can't")) return;
+      current = current.startsWith("-") ? current.slice(1) : "-" + current;
+      updateStandardScreen();
+    }
+
+    function handlePercent() {
+      if (isConverterOpen || current === "0" || current.includes("Can't")) return;
+      current = formatCleanNumber(parseFloat(current) / 100);
+      updateStandardScreen();
+    }
+
+    function handleBackspace() {
+      if (isConverterOpen) {
+        if (activeField === "A") {
+          convStrA = convStrA.length > 1 ? convStrA.slice(0, -1) : "0";
+          if (convStrA === "-" || convStrA === "") convStrA = "0";
+          syncConversionFromA();
+        } else {
+          convStrB = convStrB.length > 1 ? convStrB.slice(0, -1) : "0";
+          if (convStrB === "-" || convStrB === "") convStrB = "0";
+          syncConversionFromB();
+        }
+        return;
+      }
+      if (shouldReset || current.includes("Can't")) { handleClear(); return; }
+      current = current.length > 1 ? current.slice(0, -1) : "0";
+      if (current === "-" || current === "") current = "0";
+      updateStandardScreen();
+    }
+
+    function handleClear() {
+      if (isConverterOpen) { convStrA = "0"; convStrB = "0"; renderConverterFields(); return; }
+      current = "0"; previous = ""; operator = null; shouldReset = false;
+      updateStandardScreen("");
+    }
+
+    async function handleOp(op) {
+      if (isConverterOpen) return;
+      if (current.includes("Can't")) { handleClear(); return; }
+      if (operator && shouldReset) { operator = op; updateStandardScreen(); return; }
+      if (operator && !shouldReset) {
+        await handleEquals();
+        if (current.includes("Can't")) return;
+      }
+      previous = current;
+      operator = op;
+      shouldReset = true;
+      updateStandardScreen();
+    }
+
+    async function handleEquals() {
+      if (isConverterOpen) {
+        const unitA = convCategory === "distance" ? "km" : "°C";
+        const unitB = convCategory === "distance" ? "mi" : "°F";
+        const fromVal = activeField === "A" ? parseFloat(convStrA) : parseFloat(convStrB);
+        const dir = activeField === "A" ? "A_TO_B" : "B_TO_A";
+        const summary = activeField === "A"
+          ? convStrA + " " + unitA + " → " + convStrB + " " + unitB
+          : convStrB + " " + unitB + " → " + convStrA + " " + unitA;
+
+        try {
+          const res = await fetch("/api/convert", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              value: fromVal,
+              category: convCategory,
+              direction: dir,
+              save_history: true
+            })
+          });
+          const data = await res.json();
+          if (data.ok && data.history) {
+            historyItems = data.history;
+          }
+        } catch (e) {}
+
+        current = activeField === "A" ? convStrB : convStrA;
+        previous = "";
+        operator = null;
+        shouldReset = true;
+        toggleConverterMode(false);
+        updateStandardScreen(summary);
+        return;
+      }
+
+      if (!operator || shouldReset) return;
+      const a = parseFloat(previous);
+      const b = parseFloat(current);
+      const opSymbol = { "+": "+", "-": "−", "*": "×", "/": "÷" }[operator];
+      let equationText = `${a} ${opSymbol} ${b}`;
+      try {
+        const res = await fetch("/api/calculate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ a, b, op: operator })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          current = data.error || "Error";
+        } else {
+          current = data.result;
+          equationText = data.equation;
+          historyItems = data.history;
+        }
+      } catch (err) {
+        const fallback = computeLocalFallback(a, b, operator);
+        current = typeof fallback === "string" ? fallback : formatCleanNumber(fallback);
+        if (typeof fallback !== "string") historyItems.unshift({ equation: equationText, result: current });
+      }
+      previous = "";
+      operator = null;
+      shouldReset = true;
+      updateStandardScreen(equationText);
+    }
+
+    function toggleConverterMode(forceState = null) {
+      isConverterOpen = forceState !== null ? forceState : !isConverterOpen;
+      document.getElementById("standardDisplay").classList.toggle("hidden", isConverterOpen);
+      document.getElementById("converterDisplay").classList.toggle("hidden", !isConverterOpen);
+      const btn = document.getElementById("btnConverter");
+      const btnText = document.getElementById("btnConverterText");
+      if (isConverterOpen) {
+        btn.style.backgroundColor = "#FF9F0A";
+        btn.style.color = "#000000";
+        btnText.textContent = "Calc";
+        convStrA = "0";
+        convStrB = "0";
+        setActiveField("A");
+        syncConversionFromA();
+      } else {
+        btn.style.backgroundColor = "#1C1C1E";
+        btn.style.color = "#FF9F0A";
+        btnText.textContent = "mi / °C";
+        updateStandardScreen();
+      }
+      document.querySelectorAll(".calc-op").forEach(el => {
+        el.classList.toggle("disabled-op", isConverterOpen);
+      });
+    }
+
+    function setConvCategory(cat) {
+      convCategory = cat;
+      const modeDist = document.getElementById("modeDist");
+      const modeTemp = document.getElementById("modeTemp");
+      modeDist.style.backgroundColor = cat === "distance" ? "#FF9F0A" : "transparent";
+      modeDist.style.color = cat === "distance" ? "#000000" : "#a3a3a3";
+      modeTemp.style.backgroundColor = cat === "temp" ? "#FF9F0A" : "transparent";
+      modeTemp.style.color = cat === "temp" ? "#000000" : "#a3a3a3";
+
+      document.getElementById("labelA").textContent = cat === "distance" ? "Kilometers (KM)" : "Celsius (°C)";
+      document.getElementById("labelB").textContent = cat === "distance" ? "Miles (mi)" : "Fahrenheit (°F)";
+      if (activeField === "A") syncConversionFromA();
+      else syncConversionFromB();
+    }
+
+    function setActiveField(field) {
+      activeField = field;
+      document.getElementById("boxA").style.borderColor = field === "A" ? "#FF9F0A" : "transparent";
+      document.getElementById("boxB").style.borderColor = field === "B" ? "#FF9F0A" : "transparent";
+    }
+
+    function renderConverterFields() {
+      document.getElementById("valA").textContent = convStrA;
+      document.getElementById("valB").textContent = convStrB;
+    }
+
+        async function syncConversionFromA() {
+      renderConverterFields();
+      const val = parseFloat(convStrA);
+      if (isNaN(val)) { convStrB = "0"; renderConverterFields(); return; }
+      try {
+        const res = await fetch("/api/convert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ value: val, category: convCategory, direction: "A_TO_B" })
+        });
+        const data = await res.json();
+        if (data.ok) { convStrB = data.converted; renderConverterFields(); }
+      } catch (e) {
+        const local = convCategory === "distance" ? val * 0.621371 : (val * 9 / 5) + 32;
+        convStrB = String(Number(local.toFixed(4)));
+        renderConverterFields();
+      }
+    }
+
+    async function syncConversionFromB() {
+      renderConverterFields();
+      const val = parseFloat(convStrB);
+      if (isNaN(val)) { convStrA = "0"; renderConverterFields(); return; }
+      try {
+        const res = await fetch("/api/convert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ value: val, category: convCategory, direction: "B_TO_A" })
+        });
+        const data = await res.json();
+        if (data.ok) { convStrA = data.converted; renderConverterFields(); }
+      } catch (e) {
+        const local = convCategory === "distance" ? val / 0.621371 : (val - 32) * 5 / 9;
+        convStrA = String(Number(local.toFixed(4)));
+        renderConverterFields();
+      }
+    }
+
+    async function toggleHistory(show) {
+      const overlay = document.getElementById("historyOverlay");
+      overlay.classList.toggle("hidden", !show);
+      if (show) {
+        try {
+          const res = await fetch("/api/history");
+          const data = await res.json();
+          if (data.ok) historyItems = data.history;
+        } catch (e) {}
+        renderHistoryList();
+      }
+    }
+
+    function renderHistoryList() {
+      const listEl = document.getElementById("historyList");
+      if (!historyItems.length) {
+        listEl.innerHTML = '<div style="text-align:center;color:#737373;font-size:13px;padding:30px 0;">No calculations yet</div>';
+        return;
+      }
+
+      listEl.innerHTML = historyItems
+        .map(function (item, idx) {
+          return (
+            '<div data-index="' + idx + '" class="history-item" style="background:#1C1C1E;padding:10px 14px;border-radius:14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">' +
+              '<span style="color:#a3a3a3;font-size:12px;">' + item.equation + '</span>' +
+              '<span style="color:#FF9F0A;font-weight:600;font-size:16px;">' + item.result + '</span>' +
+            '</div>'
+          );
+        })
+        .join("");
+
+      listEl.querySelectorAll(".history-item").forEach(function (el) {
+        el.addEventListener("click", function () {
+          const item = historyItems[el.dataset.index];
+          if (item) insertHistoryValue(item.result);
+        });
+      });
+    }
+
+    function insertHistoryValue(val) {
+      current = String(val);
+      shouldReset = false;
+      toggleHistory(false);
+      updateStandardScreen();
+    }
+
+    async function clearHistoryLog() {
+      try {
+        await fetch("/api/history", { method: "DELETE" });
+      } catch (e) {}
+      historyItems = [];
+      renderHistoryList();
+    }
+        document.addEventListener("keydown", function (e) {
+      const key = e.key;
+
+      // Close history overlay if Escape is pressed while open
+      const historyOverlay = document.getElementById("historyOverlay");
+      if (!historyOverlay.classList.contains("hidden")) {
+        if (key === "Escape") toggleHistory(false);
+        return;
+      }
+
+      // Digits 0-9 (works for top row & Numpad)
+      if (key >= "0" && key <= "9") {
+        e.preventDefault();
+        handleNum(key);
+      }
+      // Decimal point
+      else if (key === ".") {
+        e.preventDefault();
+        handleDot();
+      }
+      // Operators (+, -, *, /)
+      else if (key === "+" || key === "-" || key === "*" || key === "/") {
+        e.preventDefault();
+        handleOp(key);
+      }
+      // Percent
+      else if (key === "%") {
+        e.preventDefault();
+        handlePercent();
+      }
+      // Calculate / Confirm conversion (Enter or =)
+      else if (key === "Enter" || key === "=") {
+        e.preventDefault();
+        handleEquals();
+      }
+      // Delete last digit (Backspace)
+      else if (key === "Backspace") {
+        e.preventDefault();
+        handleBackspace();
+      }
+      // All Clear (Escape or Delete)
+      else if (key === "Escape" || key === "Delete") {
+        e.preventDefault();
+        handleClear();
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./offline-worker.js");
+      });
+    }
+  </script>
+</body>
+</html>
